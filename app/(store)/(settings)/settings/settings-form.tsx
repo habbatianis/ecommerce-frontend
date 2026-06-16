@@ -12,6 +12,7 @@ import BellIcon from "@/assets/icons/bell";
 import useSettingsStore from "@/global-store/settings";
 import { setCookie } from "cookies-next";
 import { useTranslation } from "react-i18next";
+import { applyTranslations, loadTranslations } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { userService } from "@/services/user";
 import { NotificationUpdateBody, UserDetail } from "@/types/user";
@@ -93,7 +94,8 @@ const SettingsForm = ({ languages, currencies }: SettingsFormProps) => {
 
   const handleSelectLanguage = async (lang: Language) => {
     updateSelectedLanguage(lang);
-    await i18n.changeLanguage(lang.locale);
+    const resources = await loadTranslations(lang.locale);
+    applyTranslations(lang.locale, resources);
     const html = document.documentElement;
     setCookie("lang", lang.locale);
     setCookie("dir", lang.backward ? "rtl" : "ltr");

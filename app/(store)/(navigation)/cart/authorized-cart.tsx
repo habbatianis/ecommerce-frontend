@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useEffect, useRef, useState, useTransition } from "react";
 import { BackButton } from "@/app/(store)/components/back-button";
 import { useServerCart } from "@/hook/use-server-cart";
 import Image from "next/image";
@@ -13,8 +13,6 @@ import dynamic from "next/dynamic";
 import useCartStore from "@/global-store/cart";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CartCalculateBody } from "@/types/cart";
-import { Modal } from "@/components/modal";
-import { LoadingCard } from "@/components/loading";
 import { CartTotal } from "@/components/cart-total";
 import { useRouter } from "next/navigation";
 import useAddressStore from "@/global-store/address";
@@ -28,11 +26,10 @@ import useUserStore from "@/global-store/user";
 import { CartItem } from "@/app/(store)/(navigation)/cart/components/cart-item";
 import { Types } from "./components/checkout/checkout.reducer";
 import { useCheckout } from "./components/checkout/checkout.context";
+import { orderService } from "@/services/order";
+import { OrderCreateBody } from "@/types/order";
+import dayjs from "dayjs";
 
-const Checkout = dynamic(() => import("./components/checkout"), {
-  ssr: false,
-  loading: () => <LoadingCard />,
-});
 const Empty = dynamic(() =>
   import("@/components/empty").then((component) => ({ default: component.Empty }))
 );
@@ -46,8 +43,8 @@ const AuthorizedCart = () => {
   const clearCart = useCartStore((state) => state.clear);
   const { t } = useTranslation();
   const [isPending, startTransition] = useTransition();
-  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
   const [isOrderCreateSuccess, setIsOrderCreateSuccess] = useState(false);
+  const autoSubmitAttempted = useRef(false);
   const [isOrderPermissionModalOpen, openPermissionModal, closePermissionModal] = useModal();
   const { dispatch, state: checkoutState } = useCheckout();
   const settings = useSettingsStore((state) => state.settings);
@@ -92,6 +89,29 @@ const AuthorizedCart = () => {
     retry: false,
   });
 
+  const { data: payments } = useQuery({
+    queryKey: ["payments"],
+    queryFn: () => orderService.paymentList(),
+  });
+
+  const { mutate: createOrder, isLoading: isOrderCreateLoading } = useMutation({
+    mutationFn: (body: OrderCreateBody) => orderService.create(body),
+    onSuccess: async (res) => {
+      dispatch({ type: Types.ClearState, payload: { all: true } });
+      await queryClient.invalidateQueries(["profile"], { exact: false });
+      await queryClient.invalidateQueries(["cart"], { exact: false });
+      clearCart();
+      const parentOrder = res.data.find((orderDetail) => !!orderDetail.parent_id);
+      setIsOrderCreateSuccess(true);
+      if (parentOrder?.parent_id) {
+        router.push(`/orders/${parentOrder.parent_id}`, { scroll: false });
+      }
+    },
+    onError: (err: NetworkError) => {
+      error(err.message);
+    },
+  });
+
   const { mutate: clearAll, isLoading: isClearing } = useMutation({
     mutationFn: () => cartService.clearAll(),
     onSuccess: () => {
@@ -110,17 +130,29 @@ const AuthorizedCart = () => {
     clearAll();
   };
 
-  const handleOrderCreateSuccess = (orderId: number) => {
-    setIsOrderCreateSuccess(true);
-    setIsCheckoutModalOpen(false);
-    clearCart();
-    router.push(`/orders/${orderId}`, { scroll: false });
+  const handleDirectCheckout = () => {
+    const cashPayment = payments?.data?.find((p) => p.tag === "cash");
+    const body: OrderCreateBody = {
+      delivery_date: dayjs().add(2, "hour").format("YYYY-MM-DD HH:mm"),
+      currency_id: currency?.id,
+      rate: currency?.rate,
+      cart_id: data?.data?.id,
+      delivery_type: isEveryItemDigital ? "digital" : "delivery",
+      ...(cashPayment ? { payment_id: cashPayment.id } : {}),
+    };
+    createOrder(body);
   };
 
-  const handleCloseCheckoutModal = () => {
-    setIsCheckoutModalOpen(false);
-    dispatch({ type: Types.ClearState, payload: { all: false } });
-  };
+  useEffect(() => {
+    if (autoSubmitAttempted.current) return;
+    const pending = sessionStorage.getItem("pendingCheckout");
+    if (pending === "true" && data?.data?.id && currency && payments) {
+      autoSubmitAttempted.current = true;
+      sessionStorage.removeItem("pendingCheckout");
+      handleDirectCheckout();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.data?.id, currency, payments]);
 
   const handleGoToCheckout = () => {
     if (
@@ -142,7 +174,7 @@ const AuthorizedCart = () => {
       openPermissionModal();
       return;
     }
-    startTransition(() => setIsCheckoutModalOpen(true));
+    startTransition(() => handleDirectCheckout());
   };
 
   if (isOrderCreateSuccess) {
@@ -229,9 +261,9 @@ const AuthorizedCart = () => {
           <div className="sticky top-2">
             <CartTotal totals={cartTotal?.data} />
             <Button
-              loading={isPending || isCalculating}
+              loading={isPending || isCalculating || isOrderCreateLoading}
               fullWidth
-              disabled={isError}
+              disabled={isError || isOrderCreateLoading}
               onClick={handleGoToCheckout}
             >
               {t("go.to.checkout")}
@@ -241,12 +273,6 @@ const AuthorizedCart = () => {
           </div>
         </div>
       </div>
-      <Modal withCloseButton onClose={handleCloseCheckoutModal} isOpen={isCheckoutModalOpen}>
-        <Checkout
-          everyItemDigital={isEveryItemDigital}
-          onOrderCreateSuccess={handleOrderCreateSuccess}
-        />
-      </Modal>
       <ConfirmModal
         text="are.you.sure.want.to.clear.all.items.in.the.cart"
         onConfirm={handleClearCart}
@@ -256,7 +282,7 @@ const AuthorizedCart = () => {
       />
       <ConfirmModal
         text="group.order.permission"
-        onConfirm={() => startTransition(() => setIsCheckoutModalOpen(true))}
+        onConfirm={() => startTransition(() => handleDirectCheckout())}
         onCancel={closePermissionModal}
         isOpen={isOrderPermissionModalOpen}
       />

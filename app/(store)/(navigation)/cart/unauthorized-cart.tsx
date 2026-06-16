@@ -16,8 +16,8 @@ import TrashIcon from "@/assets/icons/trash";
 import { useModal } from "@/hook/use-modal";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { ParamsType } from "@/types/global";
-import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { CartItem } from "@/app/(store)/(navigation)/cart/components/cart-item/unauthorized";
 
 const Empty = dynamic(() =>
@@ -32,7 +32,13 @@ const UnAuthorizedCart = () => {
   const clearCart = useCartStore((state) => state.clear);
   const cartList = useCartStore((state) => state.list);
   const { t } = useTranslation();
+  const router = useRouter();
   const [isClearModalOpen, openClearModal, closeClearModal] = useModal();
+
+  const handleGoToCheckout = () => {
+    sessionStorage.setItem("pendingCheckout", "true");
+    router.push("/login?redirect=/cart");
+  };
 
   const {
     data: cartTotal,
@@ -125,8 +131,7 @@ const UnAuthorizedCart = () => {
               loading={isCalculating}
               fullWidth
               disabled={isError}
-              as={Link}
-              href="/login?redirect=/cart"
+              onClick={handleGoToCheckout}
             >
               {t("go.to.checkout")}
               {" - "}

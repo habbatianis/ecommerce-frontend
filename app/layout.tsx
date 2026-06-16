@@ -1,26 +1,26 @@
-import fetcher from "@/lib/fetcher";
 import "./globals.css";
 import "swiper/css";
 import "remixicon/fonts/remixicon.css";
 import { Inter } from "next/font/google";
-import { Country, Currency, DefaultResponse, Language, Paginate, Setting } from "@/types/global";
 import { Metadata } from "next";
-import { parseSettings } from "@/utils/parse-settings";
 import { cookies } from "next/headers";
 import React from "react";
 import clsx from "clsx";
-import { buildUrlQueryParams } from "@/utils/build-url-query-params";
 import ThemeProvider from "./theme-provider";
 import GlobalProvider from "./global-provider";
 import QueryClientProvider from "./query-provider";
+import {
+  getCachedCountries,
+  getCachedCurrencies,
+  getCachedLanguages,
+  getCachedSettings,
+  getCachedTranslations,
+} from "@/lib/cached-data";
 
 const inter = Inter({ subsets: ["latin", "cyrillic"] });
 
 export const generateMetadata = async (): Promise<Metadata> => {
-  const settings = await fetcher<DefaultResponse<Setting[]>>("v1/rest/settings", {
-    cache: "no-cache",
-  });
-  const parsedSettings = parseSettings(settings?.data);
+  const parsedSettings = await getCachedSettings();
   return {
     metadataBase: new URL(process.env.NEXT_PUBLIC_WEBSITE_URL),
     title: {
@@ -45,36 +45,29 @@ export const generateMetadata = async (): Promise<Metadata> => {
 };
 
 export default async ({ children }: { children: React.ReactNode }) => {
-  const languages = await fetcher<DefaultResponse<Language[]>>("v1/rest/languages/active", {
-    cache: "no-cache",
-  });
-  const currencies = await fetcher<DefaultResponse<Currency[]>>("v1/rest/currencies/active");
+  const cookieCountryId = cookies().get("country_id")?.value;
   const selectedLocale = cookies().get("lang")?.value;
   const selectedDirection = cookies().get("dir")?.value;
 
-  const defaultLanguage = languages?.data?.find((lang) => Boolean(lang.default));
-  const settings = await fetcher<DefaultResponse<Setting[]>>("v1/rest/settings", {
-    cache: "no-cache",
-  }).then((res) => res.data);
-  const parsedSettings = parseSettings(settings);
-  if (process.env.NEXT_PUBLIC_UI_TYPE) {
-    parsedSettings.ui_type = process.env.NEXT_PUBLIC_UI_TYPE;
-  }
-  const cookieCountryId = cookies().get("country_id")?.value;
-  const countries = await fetcher<Paginate<Country>>(
-    buildUrlQueryParams("v1/rest/countries", { has_price: true, country_id: cookieCountryId })
-  );
+  const [languages, currencies, parsedSettings, countries] = await Promise.all([
+    getCachedLanguages(),
+    getCachedCurrencies(),
+    getCachedSettings(),
+    getCachedCountries(cookieCountryId),
+  ]);
 
-  const ipInfo = await fetch("https://ipapi.co/json/")
-    .then((ip) => (ip.ok ? ip.json() : null))
-    .catch(() => null);
-  const defaultCountry =
-    countries?.data.find((country) => country.code === ipInfo?.country_code?.toLowerCase()) ||
-    countries?.data?.[0];
+  const defaultLanguage = languages?.find((lang) => Boolean(lang.default));
+  const locale = selectedLocale || defaultLanguage?.locale || "en";
+  const translations = await getCachedTranslations(locale);
+  const settings = { ...parsedSettings };
+  if (process.env.NEXT_PUBLIC_UI_TYPE) {
+    settings.ui_type = process.env.NEXT_PUBLIC_UI_TYPE;
+  }
+  const defaultCountry = countries?.[0];
 
   const css = `
     :root {
-       --primary: ${parsedSettings?.ui_type === "4" ? "#FE7200" : "#E34F26"} 
+       --primary: ${settings?.ui_type === "4" ? "#FE7200" : "#E34F26"} 
     }
 `;
 
@@ -90,15 +83,16 @@ export default async ({ children }: { children: React.ReactNode }) => {
         className={clsx(
           inter.className,
           "dark:bg-darkBg",
-          parsedSettings?.ui_type === "3" && "bg-gray-segment",
-          parsedSettings?.ui_type === "4" && "bg-gray-float"
+          settings?.ui_type === "3" && "bg-gray-segment",
+          settings?.ui_type === "4" && "bg-gray-float"
         )}
       >
         <GlobalProvider
-          languages={languages?.data}
-          currencies={currencies?.data}
-          settings={parsedSettings}
+          languages={languages}
+          currencies={currencies}
+          settings={settings}
           defaultCountry={defaultCountry}
+          translations={translations}
         >
           <ThemeProvider attribute="class" defaultTheme="light">
             <QueryClientProvider>{children}</QueryClientProvider>

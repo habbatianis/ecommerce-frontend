@@ -1,13 +1,11 @@
 import React from "react";
 import dynamic from "next/dynamic";
-import fetcher from "@/lib/fetcher";
-import { DefaultResponse, Setting } from "@/types/global";
-import { parseSettings } from "@/utils/parse-settings";
+import { getCachedSettings } from "@/lib/cached-data";
 import clsx from "clsx";
 import { BackButton } from "../components/back-button";
 
-const ProfileSidebar = dynamic(() => import("./sidebar"));
-const MobileSidebar = dynamic(() => import("./mobile-sidebar"));
+const ProfileSidebar = dynamic(() => import("./sidebar"), { ssr: false });
+const MobileSidebar = dynamic(() => import("./mobile-sidebar"), { ssr: false });
 
 const SettingsLayout = async ({
   children,
@@ -16,10 +14,7 @@ const SettingsLayout = async ({
   children: React.ReactNode;
   info: React.ReactNode;
 }) => {
-  const settings = await fetcher<DefaultResponse<Setting[]>>("v1/rest/settings", {
-    cache: "no-cache",
-  });
-  const parsedSettings = parseSettings(settings?.data);
+  const parsedSettings = await getCachedSettings();
   if (process.env.NEXT_PUBLIC_UI_TYPE) {
     parsedSettings.ui_type = process.env.NEXT_PUBLIC_UI_TYPE;
   }

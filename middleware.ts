@@ -1,26 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import fetcher from "@/lib/fetcher";
-import { parseSettings } from "@/utils/parse-settings";
-import { DefaultResponse, Setting } from "@/types/global";
+import { getMiddlewareSettings } from "@/lib/settings-cache";
 
 const PUBLIC_FILE = /\.(.*)$/;
 
-const getSettings = async () => {
-  try {
-    const settings = await fetcher<DefaultResponse<Setting[]>>("v1/rest/settings");
-    return parseSettings(settings?.data);
-  } catch (e) {
-    return {};
-  }
-};
-
 export const middleware = async (request: NextRequest) => {
   const { pathname } = request.nextUrl;
-  const settings = await getSettings();
-  if (process.env.NEXT_PUBLIC_UI_TYPE) {
-    settings.ui_type = process.env.NEXT_PUBLIC_UI_TYPE;
-  }
+
   if (PUBLIC_FILE.test(pathname)) {
     return NextResponse.next();
   }
@@ -31,6 +17,7 @@ export const middleware = async (request: NextRequest) => {
     return NextResponse.redirect(loginUrl, 302);
   }
 
+  const settings = await getMiddlewareSettings();
   const uiType = ["2", "3", "4"].find((type) => type === settings?.ui_type);
 
   if (!!uiType && (pathname === "/" || pathname === "/products")) {

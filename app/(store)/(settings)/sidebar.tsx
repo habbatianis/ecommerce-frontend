@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { usePathname, useRouter } from "next/navigation";
+import { hasCookie } from "cookies-next";
 import LogoutIcon from "@/assets/icons/logout";
 import { useAuth } from "@/hook/use-auth";
 import { useTranslation } from "react-i18next";
@@ -23,6 +24,16 @@ interface ProfileSidebarProps {
   onClose?: () => void;
 }
 
+const ProfileHeaderSkeleton = () => (
+  <div className="flex items-center gap-6 w-full animate-pulse">
+    <div className="w-[100px] h-[100px] rounded-full bg-gray-300" />
+    <div className="flex flex-col flex-1 gap-1">
+      <div className="h-5 w-4/5 rounded-full bg-gray-300" />
+      <div className="h-4 w-3/5 rounded-full bg-gray-300" />
+    </div>
+  </div>
+);
+
 const ProfileSidebar = ({ inDrawer, onClose }: ProfileSidebarProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -30,12 +41,12 @@ const ProfileSidebar = ({ inDrawer, onClose }: ProfileSidebarProps) => {
   const user = useUserStore((state) => state.user);
   const settings = useSettingsStore((state) => state.settings);
   const [mounted, setMounted] = useState(false);
-  const { data, isLoading, isFetching } = useQuery({
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { data, isLoading } = useQuery({
     queryKey: ["profile"],
     queryFn: () => userService.profile(),
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-    enabled: !!user,
+    staleTime: 60 * 1000,
+    enabled: isLoggedIn,
   });
   const pathname = usePathname();
   const { logOut } = useAuth();
@@ -46,35 +57,23 @@ const ProfileSidebar = ({ inDrawer, onClose }: ProfileSidebarProps) => {
 
   useEffect(() => {
     setMounted(true);
+    setIsLoggedIn(hasCookie("token"));
   }, []);
 
-  if ((isFetching && isLoading) || !mounted) {
-    return (
-      <div className="flex flex-col gap-7 animate-pulse w-[290px] pr-4">
-        <div className="flex items-center gap-6 w-full">
-          <div className="w-[100px] h-[100px] rounded-full bg-gray-300" />
-          <div className="flex flex-col flex-1 gap-1">
-            <div className="h-5 w-4/5 rounded-full bg-gray-300" />
-            <div className="h-4 w-3/5 rounded-full bg-gray-300" />
-          </div>
-        </div>
-        <div className="flex flex-col gap-5">
-          <div className="h-4 w-3/5 rounded-full bg-gray-300" />
-          <div className="h-4 w-3/5 rounded-full bg-gray-300" />
-          <div className="h-4 w-3/5 rounded-full bg-gray-300" />
-          <div className="h-4 w-2/5 rounded-full bg-gray-300" />
-          <div className="h-4 w-2/5 rounded-full bg-gray-300" />
-          <div className="h-4 w-2/5 rounded-full bg-gray-300" />
-          <div className="h-4 w-2/5 rounded-full bg-gray-300" />
-        </div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (user) {
+      setIsLoggedIn(true);
+    }
+  }, [user]);
 
   const handleLogout = async () => {
     await logOut();
     router.replace("/");
   };
+
+  if (!mounted) {
+    return <div className="w-[290px] pr-4" />;
+  }
 
   return (
     <div
@@ -86,45 +85,49 @@ const ProfileSidebar = ({ inDrawer, onClose }: ProfileSidebarProps) => {
           "lg:bg-white lg:rounded-xl lg:pl-4 lg:pt-4 dark:bg-transparent dark:pl-0 dark:pt-0"
       )}
     >
-      {data && user ? (
-        <>
-          <div className="flex items-center gap-6">
-            <Avatar data={data?.data} />
-            <div className="flex flex-col">
-              <strong className="text-lg font-semibold">
-                {data?.data?.firstname} {data?.data?.lastname?.slice(0, 1)}
-              </strong>
-              <span className="text-sm text-gray-field text-ellipsis">{data?.data?.email}</span>
+      {isLoggedIn ? (
+        isLoading && !data ? (
+          <ProfileHeaderSkeleton />
+        ) : data ? (
+          <>
+            <div className="flex items-center gap-6">
+              <Avatar data={data?.data} />
+              <div className="flex flex-col">
+                <strong className="text-lg font-semibold">
+                  {data?.data?.firstname} {data?.data?.lastname?.slice(0, 1)}
+                </strong>
+                <span className="text-sm text-gray-field text-ellipsis">{data?.data?.email}</span>
+              </div>
             </div>
-          </div>
-          <Link
-            href="/wallet"
-            onClick={onClose}
-            className="flex items-center justify-center py-3 bg-gray-segment dark:bg-gray-50 dark:text-dark rounded-2xl brightness-90 text-sm hover:brightness-100 transition-all"
-          >
-            {t("wallet")}:{" "}
-            <Price
-              number={data.data?.wallet?.price}
-              customCurrency={{
-                id: 1,
-                rate: 1,
-                title: data.data.wallet?.symbol || "",
-                symbol: data.data.wallet?.symbol || "",
-                position: "after",
-                active: true,
-                default: true,
-                updated_at: "",
-              }}
-            />
-          </Link>
-        </>
+            <Link
+              href="/wallet"
+              onClick={onClose}
+              className="flex items-center justify-center py-3 bg-gray-segment dark:bg-gray-50 dark:text-dark rounded-2xl brightness-90 text-sm hover:brightness-100 transition-all"
+            >
+              {t("wallet")}:{" "}
+              <Price
+                number={data.data?.wallet?.price}
+                customCurrency={{
+                  id: 1,
+                  rate: 1,
+                  title: data.data.wallet?.symbol || "",
+                  symbol: data.data.wallet?.symbol || "",
+                  position: "after",
+                  active: true,
+                  default: true,
+                  updated_at: "",
+                }}
+              />
+            </Link>
+          </>
+        ) : null
       ) : (
-        <Button fullWidth size="small" as={Link} href="/login">
+        <Button fullWidth size="small" as={Link} href="/login" onClick={onClose}>
           {t("login")}
         </Button>
       )}
       {links.map((link) => {
-        const actualList = user
+        const actualList = isLoggedIn
           ? link.children
           : link.children.filter((child) => !child.requireAuth);
         return (
@@ -150,8 +153,9 @@ const ProfileSidebar = ({ inDrawer, onClose }: ProfileSidebarProps) => {
           </div>
         );
       })}
-      {user && (
+      {isLoggedIn && (
         <button
+          type="button"
           onClick={() => {
             setIsLogoutModalOpen(true);
           }}

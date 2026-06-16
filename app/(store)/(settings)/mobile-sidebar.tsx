@@ -15,7 +15,7 @@ const MobileSidebar = () => {
       <IconButton onClick={openDrawer} size="small" rounded>
         <Menu3LineIcon />
       </IconButton>
-      <Drawer position="right" open={isDrawerOpen} onClose={closeDrawer}>
+      <Drawer position="left" open={isDrawerOpen} onClose={closeDrawer}>
         <ProfileSidebar inDrawer onClose={closeDrawer} />
       </Drawer>
     </div>

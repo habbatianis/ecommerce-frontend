@@ -1,14 +1,9 @@
-import fetcher from "@/lib/fetcher";
-import { DefaultResponse, Setting } from "@/types/global";
-import { parseSettings } from "@/utils/parse-settings";
 import React from "react";
 import AuthHeader from "./header";
+import { getCachedSettings } from "@/lib/cached-data";
 
 export default async ({ children }: { children: React.ReactNode }) => {
-  const settings = await fetcher<DefaultResponse<Setting[]>>("v1/rest/settings", {
-    cache: "no-cache",
-  });
-  const parsedSettings = parseSettings(settings?.data);
+  const parsedSettings = await getCachedSettings();
   return (
     <>
       <AuthHeader settings={parsedSettings} />

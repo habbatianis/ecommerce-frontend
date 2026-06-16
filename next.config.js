@@ -5,7 +5,26 @@ const withBundleAnalyzer = require("@next/bundle-analyzer")({
 });
 
 const nextConfig = {
+  reactStrictMode: false,
+  compiler: {
+    removeConsole:
+      process.env.NODE_ENV === "production"
+        ? {
+            exclude: ["error"],
+          }
+        : false,
+  },
+  experimental: {
+    optimizePackageImports: [
+      "remixicon-react",
+      "@headlessui/react",
+      "framer-motion",
+      "swiper",
+      "dayjs",
+    ],
+  },
   images: {
+    unoptimized: process.env.NODE_ENV === "development",
     remotePatterns: [
       {
         protocol: "https",

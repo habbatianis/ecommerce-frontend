@@ -2,10 +2,19 @@
 
 import { Dialog, Transition } from "@headlessui/react";
 import clsx from "clsx";
-import React, { Fragment } from "react";
+import React, { Fragment, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import CrossIcon from "@/assets/icons/cross";
 
 const drawerPosition = {
+  left: {
+    translateFrom: "-translate-x-full",
+    translateTo: "translate-x-0",
+    width: "w-full sm:w-[450px] sm:max-w-full max-w-[450px]",
+    height: "h-full",
+    fullScreen: false,
+    orientation: "top-0 left-0",
+  },
   right: {
     translateFrom: "translate-x-full",
     translateTo: "translate-x-0",
@@ -37,75 +46,84 @@ export const Drawer = ({
   children,
   container = true,
   position = "bottom",
-}: DrawerProps) => (
-  <Transition.Root show={open} as={Fragment}>
-    <Dialog as="div" className="relative z-10" onClose={onClose} unmount>
-      <Transition.Child
-        as={Fragment}
-        enter="ease-in-out duration-2500"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="ease-in-out duration-200"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
-        <div className="fixed inset-0 bg-gray-500 dark:bg-transparent bg-opacity-75 transition-opacity" />
-      </Transition.Child>
+}: DrawerProps) => {
+  const [mounted, setMounted] = useState(false);
 
-      <div className="fixed inset-0 overflow-hidden">
-        <div className="absolute inset-0 overflow-hidden">
-          <div
-            className={clsx(
-              `pointer-events-none fixed flex `,
-              drawerPosition[position].orientation,
-              drawerPosition[position].width,
-              drawerPosition[position].height
-            )}
-          >
-            <Transition.Child
-              as={Fragment}
-              enter="transform transition ease-in-out duration-500 sm:duration-200"
-              enterFrom={drawerPosition[position].translateFrom}
-              enterTo={drawerPosition[position].translateTo}
-              leave="transform transition ease-in-out duration-500 sm:duration-200"
-              leaveFrom={drawerPosition[position].translateTo}
-              leaveTo={drawerPosition[position].translateFrom}
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return null;
+  }
+
+  const portalTarget = document.getElementById("portal") || document.body;
+
+  return createPortal(
+    <Transition.Root show={open} as={Fragment}>
+      <Dialog as="div" className="relative z-[100]" onClose={onClose} unmount>
+        <Transition.Child
+          as={Fragment}
+          enter="ease-in-out duration-300"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in-out duration-200"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        </Transition.Child>
+
+        <div className="fixed inset-0 overflow-hidden">
+          <div className="absolute inset-0 overflow-hidden">
+            <div
+              className={clsx(
+                "pointer-events-none fixed flex",
+                drawerPosition[position].orientation,
+                drawerPosition[position].width,
+                drawerPosition[position].height
+              )}
             >
-              <Dialog.Panel
-                className={`pointer-events-auto relative ${
-                  drawerPosition[position].fullScreen ? "w-screen" : drawerPosition[position].width
-                } bg-white dark:bg-black`}
+              <Transition.Child
+                as={Fragment}
+                enter="transform transition ease-in-out duration-300"
+                enterFrom={drawerPosition[position].translateFrom}
+                enterTo={drawerPosition[position].translateTo}
+                leave="transform transition ease-in-out duration-300"
+                leaveFrom={drawerPosition[position].translateTo}
+                leaveTo={drawerPosition[position].translateFrom}
               >
-                <Transition.Child
-                  as={Fragment}
-                  enter="ease-in-out duration-200"
-                  enterFrom="opacity-0"
-                  enterTo="opacity-100"
-                  leave="ease-in-out duration-200"
-                  leaveFrom="opacity-100"
-                  leaveTo="opacity-0"
+                <Dialog.Panel
+                  className={clsx(
+                    "pointer-events-auto relative h-full bg-white dark:bg-darkBg shadow-xl",
+                    drawerPosition[position].fullScreen ? "w-screen" : drawerPosition[position].width
+                  )}
                 >
-                  <div className="flex justify-end px-4 py-2">
+                  <div className="flex justify-end px-4 py-2 border-b border-gray-border dark:border-gray-bold">
                     <button
                       type="button"
-                      className="rounded-full  bg-search dark:bg-gray-800 focus:outline-none focus-ring"
+                      className="rounded-full bg-search dark:bg-gray-800 focus:outline-none focus-ring p-1"
                       onClick={onClose}
                     >
                       <span className="sr-only">Close panel</span>
                       <CrossIcon aria-hidden="true" />
                     </button>
                   </div>
-                </Transition.Child>
-                <div
-                  className={clsx("flex h-full flex-col overflow-y-auto", container && "container")}
-                >
-                  <div className="relative flex-1">{children}</div>
-                </div>
-              </Dialog.Panel>
-            </Transition.Child>
+                  <div
+                    className={clsx(
+                      "flex h-[calc(100%-52px)] flex-col overflow-y-auto",
+                      container && "container"
+                    )}
+                  >
+                    <div className="relative flex-1 p-2">{children}</div>
+                  </div>
+                </Dialog.Panel>
+              </Transition.Child>
+            </div>
           </div>
         </div>
-      </div>
-    </Dialog>
-  </Transition.Root>
-);
+      </Dialog>
+    </Transition.Root>,
+    portalTarget
+  );
+};

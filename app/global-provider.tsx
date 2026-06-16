@@ -3,7 +3,7 @@
 import useSettingsStore from "@/global-store/settings";
 import { Country, Currency, Language } from "@/types/global";
 import React, { useEffect } from "react";
-import "@/lib/i18n";
+import i18n, { applyTranslations } from "@/lib/i18n";
 import { setCookie } from "cookies-next";
 import { useTranslation } from "react-i18next";
 import useAddressStore from "@/global-store/address";
@@ -13,6 +13,7 @@ interface GlobalProviderProps extends React.PropsWithChildren {
   currencies?: Currency[];
   settings?: Record<string, string>;
   defaultCountry?: Country;
+  translations?: Record<string, string>;
 }
 
 const GlobalProvider = ({
@@ -21,6 +22,7 @@ const GlobalProvider = ({
   currencies,
   settings,
   defaultCountry,
+  translations,
 }: GlobalProviderProps) => {
   const { i18n } = useTranslation();
   const defaultCurrency = currencies?.find((currency) => currency.default);
@@ -58,7 +60,13 @@ const GlobalProvider = ({
     const newSelectedLanguage = languages?.find((language) => language.id === selectedLanguage?.id);
     const language = newSelectedLanguage || defaultLanguage;
     const currency = newSelectedCurrency || defaultCurrency;
-    i18n.changeLanguage(language?.locale);
+    const locale = language?.locale || "en";
+
+    if (translations && Object.keys(translations).length > 0) {
+      applyTranslations(locale, translations);
+    } else {
+      i18n.changeLanguage(locale);
+    }
     const html = document.documentElement;
     setCookie("lang", language?.locale);
     setCookie("dir", language?.backward ? "rtl" : "ltr");

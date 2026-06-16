@@ -45,7 +45,7 @@ const Home = async () => {
   const banners = await fetcher<Paginate<Banner>>(
     buildUrlQueryParams("v1/rest/banners/paginate", { lang }),
     {
-      cache: "no-cache",
+      next: { revalidate: 60 },
     }
   );
   return (

@@ -9,12 +9,14 @@ interface CatalogButtonProps {
   onHover: (category: Category) => void;
   category: Category;
   selectedCategory?: Category;
+  onClose?: () => void;
 }
 
-export const MenuButton = ({ category, onHover, selectedCategory }: CatalogButtonProps) => (
+export const MenuButton = ({ category, onHover, selectedCategory, onClose }: CatalogButtonProps) => (
   <Link
     href={`/products?categories=${category.id}`}
     onMouseEnter={() => onHover(category)}
+    onClick={onClose}
     className={clsx(
       "group inline-flex items-center justify-between hover:text-text py-2.5 px-3 hover:bg-gray-segment dark:hover:bg-gray-darkSegment dark:hover:text-white rounded-2xl",
       selectedCategory?.id === category.id

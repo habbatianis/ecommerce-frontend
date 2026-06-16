@@ -16,8 +16,8 @@ const AuthHeader = ({ settings }: { settings: Record<string, string> }) => {
       <div className="items-center flex gap-8">
         <span className="text-base font-medium hidden sm:block">
           {pathname.includes("/login")
-            ? t("you.dont.have.an.account")
-            : t("you.already.have.an.account")}
+            ? t("dont.have.account")
+            : t("have.account")}
         </span>
         <Button
           as={Link}
